@@ -14,9 +14,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       <div className="min-h-screen flex w-full bg-background">
         <AppSidebar />
         
-        <div className="flex-1 flex flex-col">
-          {/* Header */}
-          <header className="h-16 border-b bg-card flex items-center justify-between px-6 shadow-sm">
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Fixed Header */}
+          <header className="sticky top-0 z-40 h-16 border-b bg-card flex items-center justify-between px-6 shadow-sm">
             <div className="flex items-center gap-4">
               <SidebarTrigger className="hover:bg-accent" />
               <div className="hidden md:block">
@@ -43,7 +43,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           
           {/* Main Content */}
           <main className="flex-1 p-6 overflow-auto bg-background">
-            {children}
+            <div className="max-w-[1600px] mx-auto">
+              {children}
+            </div>
           </main>
         </div>
       </div>

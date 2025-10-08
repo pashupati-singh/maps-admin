@@ -41,7 +41,13 @@ const Login = () => {
       const response = await loginCompany(type, password, emailOrPhone);
       
       if (response.success && response.data) {
-        login(response.data.token, response.data.company);
+        const stats = {
+          totalUser: response.data.totalUser,
+          totalDoc: response.data.totalDoc,
+          totalChemist: response.data.totalChemist,
+          totalPro: response.data.totalPro
+        };
+        login(response.data.token, response.data.company, stats);
         toast({
           title: "Login Successful",
           description: response.message || "Welcome to Pharma Admin Portal",

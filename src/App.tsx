@@ -5,15 +5,16 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import Profile from "./pages/Profile";
 import Users from "./pages/Users";
-import OrganizationStructure from "./pages/OrganizationStructure";
 import Doctors from "./pages/Doctors";
 import Chemists from "./pages/Chemists";
 import Products from "./pages/Products";
+import OrganizationStructure from "./pages/OrganizationStructure";
 import Analytics from "./pages/Analytics";
-import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
+// Protected Route wrapper
 const ProtectedRoute = ({ children }: { children: ReactNode }) => {
   const { isAuthenticated } = useAuth();
   return isAuthenticated ? <>{children}</> : <Navigate to="/" replace />;
@@ -104,6 +105,7 @@ const App = () => (
             </ProtectedRoute>
           }
         />
+        {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>

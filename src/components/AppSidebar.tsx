@@ -1,4 +1,5 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -72,11 +73,37 @@ const sidebarItems = [
 ];
 
 export function AppSidebar() {
-  const { open } = useSidebar();
+  const { open, setOpen } = useSidebar();
   const location = useLocation();
   const navigate = useNavigate();
   const { company, logout } = useAuth();
   const currentPath = location.pathname;
+
+  // Track if component has mounted to avoid infinite loops
+  const isInitialized = useRef(false);
+
+  // Initialize sidebar state only once on mount
+  useEffect(() => {
+    if (isInitialized.current) return;
+    isInitialized.current = true;
+
+    const savedState = sessionStorage.getItem("sidebarOpen");
+    if (savedState === null) {
+      // First load after hard refresh - set to open
+      setOpen(true);
+      sessionStorage.setItem("sidebarOpen", "true");
+    } else {
+      // Restore previous state
+      setOpen(savedState === "true");
+    }
+  }, []);
+
+  // Save sidebar state whenever it changes (after initialization)
+  useEffect(() => {
+    if (isInitialized.current) {
+      sessionStorage.setItem("sidebarOpen", String(open));
+    }
+  }, [open]);
 
   const isActive = (path: string) => currentPath === path;
 
@@ -85,30 +112,45 @@ export function AppSidebar() {
     navigate("/");
   };
 
+  const handleMouseEnter = () => {
+    if (!open) {
+      setOpen(true);
+    }
+    // Prevent body scroll when mouse is over sidebar
+    document.body.style.overflow = "hidden";
+  };
+
+  const handleMouseLeave = () => {
+    if (open) {
+      setOpen(false);
+    }
+    // Restore body scroll when mouse leaves sidebar
+    document.body.style.overflow = "auto";
+  };
+
   return (
     <Sidebar 
-      className="transition-all duration-300 bg-card border-r shadow-sm" 
+      className="transition-all duration-300 bg-card border-r shadow-sm sticky top-0 h-screen w-auto" 
       collapsible="icon"
+      style={{
+        width: open ? "280px" : "80px",
+        transition: "width 0.3s ease-in-out"
+      }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
       <SidebarHeader className="p-4">
-        {open && (
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary">
-              <PharmaLogo className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-black">Pharma Admin</h2>
+        <div className="flex items-center gap-3 justify-center">
+          <div className="p-2 rounded-lg bg-primary flex-shrink-0">
+            <PharmaLogo className="h-5 w-5 text-white" />
+          </div>
+          {open && (
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-black truncate">Pharma Admin</h2>
               <p className="text-xs text-black/70">Medical Portal</p>
             </div>
-          </div>
-        )}
-        {!open && (
-          <div className="flex justify-center">
-            <div className="p-2 rounded-lg bg-primary">
-              <PharmaLogo className="h-6 w-6 text-white" />
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </SidebarHeader>
 
       <SidebarContent className="px-2">
@@ -133,9 +175,9 @@ export function AppSidebar() {
                             : "hover:bg-accent"
                         }`}
                       >
-                        <Icon className="h-5 w-5 group-hover:scale-110 transition-transform duration-200" />
+                        <Icon className="h-4 w-4 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
                         {open && (
-                          <span className="font-medium">{item.title}</span>
+                          <span className="font-medium truncate">{item.title}</span>
                         )}
                       </NavLink>
                     </SidebarMenuButton>
@@ -149,30 +191,21 @@ export function AppSidebar() {
 
       <SidebarFooter className="p-4 space-y-4">
         {/* Company Profile */}
-        {open && company && (
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-accent border">
-            <Avatar className="h-10 w-10">
+        {company && (
+          <div className={`flex items-center gap-3 p-3 rounded-lg bg-accent border ${!open ? 'justify-center' : ''}`}>
+            <Avatar className="h-8 w-8 flex-shrink-0">
               <AvatarImage src={company.logoUrl} />
-              <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+              <AvatarFallback className="bg-primary text-primary-foreground font-semibold text-xs">
                 {company.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
               </AvatarFallback>
             </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-black truncate">{company.name}</p>
-              <p className="text-xs text-black/70 truncate">{company.email}</p>
-              <p className="text-xs text-primary font-medium">{company.status}</p>
-            </div>
-          </div>
-        )}
-
-        {!open && company && (
-          <div className="flex justify-center">
-            <Avatar className="h-10 w-10">
-              <AvatarImage src={company.logoUrl} />
-              <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
-                {company.name.split(" ").map(n => n[0]).join("").slice(0, 2)}
-              </AvatarFallback>
-            </Avatar>
+            {open && (
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-black truncate">{company.name}</p>
+                <p className="text-xs text-black/70 truncate">{company.email}</p>
+                <p className="text-xs text-primary font-medium">{company.status}</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -181,10 +214,10 @@ export function AppSidebar() {
           variant="outline"
           onClick={handleLogout}
           className={`${
-            !open ? "w-10 h-10 p-0" : "w-full"
+            !open ? "w-full h-9 p-0 justify-center" : "w-full"
           } border-destructive/20 text-destructive hover:bg-destructive hover:text-white transition-colors`}
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4 flex-shrink-0" />
           {open && <span className="ml-2">Logout</span>}
         </Button>
       </SidebarFooter>

@@ -52,6 +52,34 @@ const AddProductDialog = ({ open, onOpenChange }: AddProductDialogProps) => {
       return;
     }
 
+    // Construct details object with all form data and custom fields
+    const details: Record<string, any> = {
+      productName: formData.productName,
+      genericName: formData.genericName,
+      manufacturer: formData.manufacturer,
+      category: formData.category,
+      dosageForm: formData.dosageForm,
+      strength: formData.strength,
+      packSize: formData.packSize,
+      mrp: formData.mrp,
+      ptr: formData.ptr,
+      pts: formData.pts,
+      hsnCode: formData.hsnCode,
+      batchNumber: formData.batchNumber,
+      manufacturingDate: formData.manufacturingDate,
+      expiryDate: formData.expiryDate,
+      description: formData.description
+    };
+
+    // Add custom fields to details
+    customFields.forEach(field => {
+      if (field.key && field.value) {
+        details[field.key] = field.value;
+      }
+    });
+
+    console.log("Product details:", details);
+
     toast({
       title: "Success",
       description: "Product added successfully",
@@ -96,7 +124,7 @@ const AddProductDialog = ({ open, onOpenChange }: AddProductDialogProps) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto bg-card border-border animate-fade-in">
+      <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto bg-card border-border animate-fade-in">
         <DialogHeader>
           <DialogTitle className="text-2xl">Add New Product</DialogTitle>
           <DialogDescription>
@@ -267,10 +295,10 @@ const AddProductDialog = ({ open, onOpenChange }: AddProductDialogProps) => {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="manufacturingDate">Manufacturing Date</Label>
+              <Label htmlFor="manufacturingDate">Manufacturing Date (DD/MM/YYYY)</Label>
               <Input
                 id="manufacturingDate"
-                type="date"
+                placeholder="31/12/2024"
                 value={formData.manufacturingDate}
                 onChange={(e) => setFormData({ ...formData, manufacturingDate: e.target.value })}
                 className="bg-background"
@@ -278,10 +306,10 @@ const AddProductDialog = ({ open, onOpenChange }: AddProductDialogProps) => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expiryDate">Expiry Date</Label>
+              <Label htmlFor="expiryDate">Expiry Date (DD/MM/YYYY)</Label>
               <Input
                 id="expiryDate"
-                type="date"
+                placeholder="31/12/2025"
                 value={formData.expiryDate}
                 onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                 className="bg-background"

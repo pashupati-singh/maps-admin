@@ -46,6 +46,10 @@ export interface Company {
 export interface LoginResponse {
   token: string;
   company: Company;
+  totalUser?: number;
+  totalDoc?: number;
+  totalChemist?: number;
+  totalPro?: number;
 }
 
 export interface CompanyInput {
@@ -91,9 +95,22 @@ export async function graphqlRequest<T = any>(
       throw new Error(result.errors[0]?.message || "GraphQL Error");
     }
 
-    // Extract the mutation/query result
+    // Check for unauthorized/token expiry
     const operationName = Object.keys(result.data)[0];
-    return result.data[operationName];
+    const operationResult = result.data[operationName];
+    
+    if (operationResult?.code === 401 || 
+        operationResult?.message?.toLowerCase().includes('unauthorized') || 
+        operationResult?.message?.toLowerCase().includes('token expired') ||
+        operationResult?.message?.toLowerCase().includes('invalid token')) {
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("company_data");
+      localStorage.removeItem("dashboard_stats");
+      window.location.href = "/";
+      throw new Error("Session expired. Please login again.");
+    }
+
+    return operationResult;
   } catch (error) {
     console.error("GraphQL request error:", error);
     throw error;
@@ -142,6 +159,10 @@ export async function loginCompany(
             isEmailVerified
             isPhoneVerified
           }
+          totalUser
+          totalDoc
+          totalChemist
+          totalPro
         }
       }
     }
@@ -205,4 +226,678 @@ export async function updateCompany(
   `;
 
   return graphqlRequest<Company>(query, { data }, token);
+}
+
+// User Management Types and Functions
+export interface User {
+  id: number;
+  email: string;
+  phone: string;
+  name?: string;
+  division?: string;
+  role: "MR" | "ABM" | "ZM";
+  status: "ACTIVE" | "BLOCKED" | "SUSPENDED";
+  joiningDate: string;
+}
+
+export interface CreateUserInput {
+  email: string;
+  phone: string;
+  joiningDate: string;
+  password: string;
+  role: "MR" | "ABM" | "ZM";
+  status: "ACTIVE" | "BLOCKED" | "SUSPENDED";
+}
+
+export interface UpdateUserInput {
+  id: number;
+  name?: string;
+  division?: string;
+  role?: "MR" | "ABM" | "ZM";
+  status?: "ACTIVE" | "BLOCKED" | "SUSPENDED";
+  joiningDate?: string;
+}
+
+export async function createUser(
+  data: CreateUserInput,
+  token: string
+): Promise<GraphQLResponse<User>> {
+  const query = `
+    mutation CreateUser($data: CreateUserInput!) {
+      createUser(data: $data) {
+        code
+        success
+        message
+        data {
+          email
+          phone
+          status
+          role
+          joiningDate
+          company {
+            name
+            legalName
+          }
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<User>(query, { data }, token);
+}
+
+export async function updateUser(
+  data: UpdateUserInput,
+  token: string
+): Promise<GraphQLResponse<User>> {
+  const query = `
+    mutation UpdateUser($data: UpdateUserInput!) {
+      updateUser(data: $data) {
+        code
+        success
+        message
+        data {
+          id
+          email
+          phone
+          role
+          name
+          division
+          status
+          joiningDate
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<User>(query, { data }, token);
+}
+
+export async function getUsers(
+  token: string,
+  page: number = 1,
+  limit: number = 10
+): Promise<GraphQLResponse<User[]> & { lastPage?: number }> {
+  const query = `
+    query GetUsers($page: Int, $limit: Int) {
+      getUsers(page: $page, limit: $limit) {
+        code
+        success
+        message
+        lastPage
+        data {
+          id
+          email
+          name
+          division
+          phone
+          role
+          status
+          joiningDate
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<User[]>(query, { page, limit }, token);
+}
+
+// Doctor Management Types and Functions
+export interface DoctorAddress {
+  id?: number;
+  address: string;
+  city: string;
+  state: string;
+  pinCode: string;
+  country: string;
+  landmark?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface DoctorCompany {
+  email: string;
+  phone: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+}
+
+export interface Doctor {
+  id: number;
+  name: string;
+  titles: string[];
+  status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+  address?: DoctorAddress;
+  companies?: DoctorCompany[];
+}
+
+export interface DoctorListItem {
+  id: number;
+  email: string;
+  phone: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+  doctor: {
+    name: string;
+    titles: string[];
+    status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+    address?: {
+      address: string;
+      city: string;
+      state: string;
+      pinCode: string;
+      country: string;
+      landmark?: string;
+    };
+  };
+}
+
+export interface ChemistListItem {
+  id: number;
+  email: string;
+  phone: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+  chemist: {
+    name: string;
+    titles: string[];
+    status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+    address?: {
+      address: string;
+      city: string;
+      state: string;
+      pinCode: string;
+      country: string;
+      landmark?: string;
+    };
+  };
+}
+
+export interface DoctorChemist {
+  chemistCompany: {
+    email: string;
+    phone: string;
+    dob?: string;
+    anniversary?: string;
+    chemist: {
+      name: string;
+      titles: string[];
+    };
+  };
+}
+
+export interface ChemistDoctor {
+  doctorCompany: {
+    email: string;
+    phone: string;
+    doctor: {
+      name: string;
+      titles: string[];
+      status: string;
+    };
+  };
+}
+
+export interface DoctorDetail {
+  doctor: {
+    name: string;
+    titles: string[];
+    status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+    address: {
+      id: number;
+      address: string;
+      city: string;
+      state: string;
+      pinCode: string;
+      country: string;
+      landmark?: string;
+      latitude?: number;
+      longitude?: number;
+    };
+  };
+  approxTarget?: number;
+  anniversary?: string;
+  dob?: string;
+  phone: string;
+  email: string;
+  doctorChemist?: DoctorChemist[];
+}
+
+export interface ChemistDetail {
+  id: number;
+  chemist: {
+    name: string;
+    titles: string[];
+    status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+    address: {
+      address: string;
+      city: string;
+      state: string;
+      pinCode: string;
+      country: string;
+      landmark?: string;
+      latitude?: number;
+      longitude?: number;
+    };
+  };
+  phone: string;
+  email: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+  doctorChemist?: ChemistDoctor[];
+}
+
+export interface UpdateDoctorCompanyInput {
+  doctorCompanyId: number;
+  email?: string;
+  phone?: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+}
+
+export interface UpdateChemistCompanyInput {
+  chemistCompanyId: number;
+  email?: string;
+  phone?: string;
+  dob?: string;
+  anniversary?: string;
+  approxTarget?: number;
+}
+
+export interface CreateDoctorInput {
+  name: string;
+  titles: string[];
+  status: "ACTIVE" | "INACTIVE" | "BLOCKED";
+  address: {
+    address: string;
+    city: string;
+    state: string;
+    pinCode: string;
+    country: string;
+    landmark?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+  email: string;
+  phone: string;
+  dob?: string;
+  anniversary?: string;
+}
+
+export interface UpdateDoctorInput {
+  doctorId: number;
+  name?: string;
+  titles?: string[];
+  status?: "ACTIVE" | "INACTIVE" | "BLOCKED";
+  address?: {
+    address: string;
+    city: string;
+    state: string;
+    pinCode: string;
+    country: string;
+    landmark?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+  email?: string;
+  phone?: string;
+  dob?: string;
+  anniversary?: string;
+}
+
+export async function getDoctors(
+  token: string,
+  page: number = 1,
+  limit: number = 20
+): Promise<GraphQLResponse<DoctorListItem[]> & { lastPage?: number }> {
+  const query = `
+    query Doctors($page: Int, $limit: Int) {
+      doctors(page: $page, limit: $limit) {
+        code
+        success
+        message
+        lastPage
+        doctors {
+          id
+          email
+          phone
+          dob
+          anniversary
+          doctor {
+            name
+            titles
+            status
+            address {
+              address
+              city
+              state
+              pinCode
+              country
+              landmark
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { page, limit }, token) as any;
+  return {
+    code: result.code,
+    success: result.success,
+    message: result.message,
+    data: result.doctors,
+    lastPage: result.lastPage,
+  };
+}
+
+export async function getDoctorById(
+  doctorId: number,
+  token: string
+): Promise<GraphQLResponse<DoctorDetail>> {
+  const query = `
+    query Doctor($doctorId: Int!) {
+      doctor(id: $doctorId) {
+        code
+        success
+        message
+        data {
+          doctor {
+            name
+            titles
+            status
+            address {
+              id
+              address
+              city
+              state
+              pinCode
+              country
+              landmark
+              latitude
+              longitude
+            }
+          }
+          approxTarget
+          anniversary
+          dob
+          phone
+          email
+          doctorChemist {
+            chemistCompany {
+              email
+              phone
+              dob
+              anniversary
+              chemist {
+                name
+                titles
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<DoctorDetail>(query, { doctorId }, token);
+}
+
+export async function createDoctor(
+  input: CreateDoctorInput,
+  token: string
+): Promise<GraphQLResponse<Doctor>> {
+  const query = `
+    mutation CreateDoctor($input: CreateDoctorInput!) {
+      createDoctor(input: $input) {
+        code
+        success
+        message
+        doctor {
+          id
+          name
+          titles
+          status
+          address {
+            address
+            city
+            state
+            pinCode
+            country
+            landmark
+            latitude
+            longitude
+          }
+          companies {
+            email
+            phone
+            approxTarget
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { input }, token);
+  return {
+    ...result,
+    data: result.data?.doctor || result.data,
+  };
+}
+
+export async function updateDoctor(
+  input: UpdateDoctorInput,
+  token: string
+): Promise<GraphQLResponse<Doctor>> {
+  const query = `
+    mutation UpdateDoctor($input: UpdateDoctorInput!) {
+      updateDoctor(input: $input) {
+        code
+        success
+        message
+        doctor {
+          id
+          name
+          titles
+          status
+          address {
+            address
+            city
+            state
+            pinCode
+            country
+            landmark
+            latitude
+            longitude
+          }
+          companies {
+            email
+            phone
+            dob
+            anniversary
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { input }, token);
+  return {
+    ...result,
+    data: result.data?.doctor || result.data,
+  };
+}
+
+export async function updateDoctorCompany(
+  input: UpdateDoctorCompanyInput,
+  token: string
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation UpdateDoctorCompanyWithDocComId($input: UpdateDoctorCompanyInput!) {
+      updateDoctorCompanyWithDocComId(input: $input) {
+        code
+        success
+        message
+        doctorCompany {
+          id
+          email
+          phone
+          dob
+          anniversary
+          approxTarget
+          doctor {
+            id
+            name
+            titles
+            status
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { input }, token);
+  return {
+    ...result,
+    data: result.data?.doctorCompany || result.data,
+  };
+}
+
+// Chemist Management Functions
+export async function getChemists(
+  token: string,
+  page: number = 1,
+  limit: number = 20
+): Promise<GraphQLResponse<ChemistListItem[]> & { lastPage?: number }> {
+  const query = `
+    query Chemists($page: Int, $limit: Int) {
+      chemists(page: $page, limit: $limit) {
+        code
+        success
+        message
+        lastPage
+        chemists {
+          id
+          email
+          phone
+          dob
+          anniversary
+          approxTarget
+          chemist {
+            name
+            titles
+            status
+            address {
+              address
+              city
+              state
+              pinCode
+              country
+              landmark
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { page, limit }, token) as any;
+  return {
+    code: result.code,
+    success: result.success,
+    message: result.message,
+    data: result.chemists,
+    lastPage: result.lastPage,
+  };
+}
+
+export async function getChemistById(
+  chemistId: number,
+  token: string
+): Promise<GraphQLResponse<ChemistDetail>> {
+  const query = `
+    query Chemist($chemistId: Int!) {
+      chemist(id: $chemistId) {
+        code
+        success
+        message
+        data {
+          id
+          chemist {
+            name
+            titles
+            status
+            address {
+              address
+              city
+              state
+              pinCode
+              country
+              landmark
+              latitude
+              longitude
+            }
+          }
+          phone
+          email
+          dob
+          anniversary
+          approxTarget
+          doctorChemist {
+            doctorCompany {
+              email
+              phone
+              doctor {
+                name
+                titles
+                status
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<ChemistDetail>(query, { chemistId }, token);
+}
+
+export async function updateChemistCompany(
+  input: UpdateChemistCompanyInput,
+  token: string
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation UpdateChemistCompanyWithChemComId($input: UpdateChemistCompanyInput!) {
+      updateChemistCompanyWithChemComId(input: $input) {
+        code
+        success
+        message
+        chemistCompany {
+          id
+          email
+          phone
+          dob
+          anniversary
+          approxTarget
+          chemist {
+            id
+            name
+            titles
+            status
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { input }, token);
+  return {
+    ...result,
+    data: result.data?.chemistCompany || result.data,
+  };
 }

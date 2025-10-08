@@ -18,9 +18,20 @@ import {
   DollarSign,
   Boxes,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  Edit,
+  Trash2
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import AddProductDialog from "@/components/forms/AddProductDialog";
+import ViewProductDialog from "@/components/forms/ViewProductDialog";
 
 const mockProducts = [
   {
@@ -73,6 +84,11 @@ export default function Products() {
   const [searchTerm, setSearchTerm] = useState("");
   const [products] = useState(mockProducts);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [lastPage, setLastPage] = useState(1);
 
   const filteredProducts = products.filter(product =>
     product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -82,6 +98,21 @@ export default function Products() {
 
   const handleAddProduct = () => {
     setIsAddDialogOpen(true);
+  };
+
+  const handleViewProduct = (product: any) => {
+    setSelectedProduct(product);
+    setIsViewDialogOpen(true);
+  };
+
+  const handleEditProduct = (product: any) => {
+    // TODO: Implement edit functionality
+    console.log("Edit product:", product);
+  };
+
+  const handleDeleteProduct = (productId: number) => {
+    // TODO: Implement delete functionality
+    console.log("Delete product:", productId);
   };
 
   const getStatusColor = (status: string) => {
@@ -175,7 +206,7 @@ export default function Products() {
           <CardTitle>Product Inventory</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center space-x-4 mb-6">
+          <div className="flex items-center gap-4 mb-6 flex-wrap">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -200,6 +231,7 @@ export default function Products() {
                   <TableHead>Batch Number</TableHead>
                   <TableHead>Expiry Date</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -247,15 +279,91 @@ export default function Products() {
                         {product.status}
                       </Badge>
                     </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <Edit className="h-4 w-4 mr-2" />
+                            Actions
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleViewProduct(product)}>
+                            <Eye className="h-4 w-4 mr-2" />
+                            View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleEditProduct(product)}>
+                            <Edit className="h-4 w-4 mr-2" />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleDeleteProduct(product.id)}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
+
+          {/* Pagination */}
+          {filteredProducts.length > 0 && (
+            <div className="mt-6 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Rows per page:</span>
+                <Select value={limit.toString()} onValueChange={(value) => {
+                  setLimit(Number(value));
+                  setCurrentPage(1);
+                }}>
+                  <SelectTrigger className="w-[70px] h-8">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {currentPage} of {lastPage}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(lastPage, prev + 1))}
+                  disabled={currentPage === lastPage}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       <AddProductDialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} />
+      <ViewProductDialog 
+        open={isViewDialogOpen} 
+        onOpenChange={setIsViewDialogOpen}
+        product={selectedProduct}
+      />
     </div>
   );
 }

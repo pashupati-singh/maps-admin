@@ -17,32 +17,27 @@ import {
 } from "lucide-react";
 import AddUserDialog from "@/components/forms/AddUserDialog";
 import AddDoctorDialog from "@/components/forms/AddDoctorDialog";
+import { Doctor } from "@/services/graphql";
 import AddChemistDialog from "@/components/forms/AddChemistDialog";
 import AddProductDialog from "@/components/forms/AddProductDialog";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Dashboard = () => {
+  const { dashboardStats } = useAuth();
   const [currentDate] = useState(new Date().toLocaleDateString());
 
   const statsCards = [
     {
       title: "Total Users",
-      value: "156",
+      value: dashboardStats?.totalUser?.toString() || "0",
       change: "+12%",
       changeType: "positive",
       icon: Users,
       color: "text-primary"
     },
     {
-      title: "Companies",
-      value: "23",
-      change: "+3%", 
-      changeType: "positive",
-      icon: Building2,
-      color: "text-success"
-    },
-    {
       title: "Doctors",
-      value: "1,247",
+      value: dashboardStats?.totalDoc?.toString() || "0",
       change: "+8%",
       changeType: "positive", 
       icon: Stethoscope,
@@ -50,7 +45,7 @@ const Dashboard = () => {
     },
     {
       title: "Chemists",
-      value: "892",
+      value: dashboardStats?.totalChemist?.toString() || "0",
       change: "+15%",
       changeType: "positive",
       icon: FlaskConical,
@@ -58,19 +53,11 @@ const Dashboard = () => {
     },
     {
       title: "Products",
-      value: "342",
+      value: dashboardStats?.totalPro?.toString() || "0",
       change: "+5%",
       changeType: "positive",
       icon: Package,
       color: "text-destructive"
-    },
-    {
-      title: "Monthly Sales",
-      value: "₹2.4M",
-      change: "+22%",
-      changeType: "positive",
-      icon: TrendingUp,
-      color: "text-success"
     }
   ];
 
@@ -235,8 +222,11 @@ const Dashboard = () => {
       </div>
 
       {/* Dialogs */}
-      <AddUserDialog open={openDialog === "user"} onOpenChange={(open) => !open && setOpenDialog(null)} />
-      <AddDoctorDialog open={openDialog === "doctor"} onOpenChange={(open) => !open && setOpenDialog(null)} />
+      <AddUserDialog 
+        open={openDialog === "user"} 
+        onOpenChange={(open) => !open && setOpenDialog(null)} 
+      />
+      <AddDoctorDialog open={openDialog === "doctor"} onOpenChange={(open) => !open && setOpenDialog(null)} onDoctorAdded={(doctor: Doctor) => {}} />
       <AddChemistDialog open={openDialog === "chemist"} onOpenChange={(open) => !open && setOpenDialog(null)} />
       <AddProductDialog open={openDialog === "product"} onOpenChange={(open) => !open && setOpenDialog(null)} />
     </div>

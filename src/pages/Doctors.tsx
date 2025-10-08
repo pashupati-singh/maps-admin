@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 import AddDoctorDialog from "@/components/forms/AddDoctorDialog";
+import EditDoctorDialog from "@/components/forms/EditDoctorDialog";
+import ViewDoctorDialog from "@/components/forms/ViewDoctorDialog";
 import { 
   Table, 
   TableBody, 
@@ -16,85 +18,109 @@ import {
 import { 
   Stethoscope, 
   Search, 
-  Plus, 
-  MapPin,
-  Calendar,
-  Award,
-  Users
+  Plus,
+  Eye,
+  Edit,
+  Trash2,
+  Loader2
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
-
-const mockDoctors = [
-  {
-    id: 1,
-    name: "Dr. Sarah Johnson",
-    email: "sarah.johnson@example.com",
-    phone: "+1 234 567 8901",
-    specialization: "Cardiology",
-    experience: "15 years",
-    location: "New York, NY",
-    patients: 145,
-    rating: 4.8,
-    status: "Available"
-  },
-  {
-    id: 2,
-    name: "Dr. Michael Brown",
-    email: "michael.brown@example.com", 
-    phone: "+1 234 567 8902",
-    specialization: "Neurology",
-    experience: "12 years",
-    location: "Boston, MA",
-    patients: 98,
-    rating: 4.9,
-    status: "Busy"
-  },
-  {
-    id: 3,
-    name: "Dr. Emily Chen", 
-    email: "emily.chen@example.com",
-    phone: "+1 234 567 8903",
-    specialization: "Pediatrics",
-    experience: "8 years",
-    location: "San Francisco, CA",
-    patients: 120,
-    rating: 4.7,
-    status: "Available"
-  },
-  {
-    id: 4,
-    name: "Dr. James Wilson",
-    email: "james.wilson@example.com",
-    phone: "+1 234 567 8904",
-    specialization: "Orthopedics",
-    experience: "20 years", 
-    location: "Chicago, IL",
-    patients: 200,
-    rating: 4.9,
-    status: "On Leave"
-  }
-];
+import { getDoctors, DoctorListItem, Doctor } from "@/services/graphql";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Doctors() {
+  const { token } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [doctors] = useState(mockDoctors);
+  const [doctors, setDoctors] = useState<DoctorListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [lastPage, setLastPage] = useState(1);
 
-  const filteredDoctors = doctors.filter(doctor =>
-    doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.specialization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.location.toLowerCase().includes(searchTerm.toLowerCase())
+  useEffect(() => {
+    if (token) {
+      fetchDoctors();
+    }
+  }, [token, currentPage, limit]);
+
+  const fetchDoctors = async () => {
+    if (!token) return;
+
+    setIsLoading(true);
+    try {
+      const response = await getDoctors(token, currentPage, limit);
+      
+      if (response.success && response.data) {
+        setDoctors(response.data);
+        setLastPage(response.lastPage || 1);
+      } else {
+        toast({
+          title: "Error",
+          description: response.message || "Failed to fetch doctors",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to fetch doctors",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filteredDoctors = doctors.filter(doctorItem =>
+    doctorItem.doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    doctorItem.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleAddDoctor = () => {
     setIsAddDialogOpen(true);
   };
 
+  const handleDoctorAdded = (doctor: Doctor) => {
+    fetchDoctors();
+  };
+
+  const handleDoctorUpdated = (doctor: Doctor) => {
+    fetchDoctors();
+  };
+
+  const handleViewDoctor = (doctorId: number) => {
+    setSelectedDoctorId(doctorId);
+    setIsViewDialogOpen(true);
+  };
+
+  const handleEditDoctor = (doctorId: number) => {
+    setSelectedDoctorId(doctorId);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleDeleteDoctor = (doctorId: number) => {
+    toast({
+      title: "Delete Doctor",
+      description: "Delete functionality will be implemented soon",
+    });
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "Available": return "bg-green-500/10 text-green-500 border-green-500/20";
-      case "Busy": return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
-      case "On Leave": return "bg-red-500/10 text-red-500 border-red-500/20";
+      case "ACTIVE": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "INACTIVE": return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
+      case "BLOCKED": return "bg-red-500/10 text-red-500 border-red-500/20";
       default: return "bg-gray-500/10 text-gray-500 border-gray-500/20";
     }
   };
@@ -108,7 +134,7 @@ export default function Doctors() {
             <Stethoscope className="h-8 w-8 text-primary" />
             Doctors Management
           </h1>
-          <p className="text-muted-foreground mt-2">Manage doctor profiles and schedules</p>
+          <p className="text-muted-foreground mt-2">Manage doctor profiles and information</p>
         </div>
         <Button onClick={handleAddDoctor} className="bg-primary text-primary-foreground hover:bg-primary/90">
           <Plus className="h-4 w-4 mr-2" />
@@ -134,12 +160,12 @@ export default function Doctors() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Available</p>
+                <p className="text-sm text-muted-foreground">Active</p>
                 <p className="text-2xl font-bold text-green-500">
-                  {doctors.filter(d => d.status === "Available").length}
+                  {doctors.filter(d => d.doctor.status === "ACTIVE").length}
                 </p>
               </div>
-              <Award className="h-8 w-8 text-green-500" />
+              <Stethoscope className="h-8 w-8 text-green-500" />
             </div>
           </CardContent>
         </Card>
@@ -148,26 +174,26 @@ export default function Doctors() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Patients</p>
-                <p className="text-2xl font-bold text-blue-500">
-                  {doctors.reduce((acc, d) => acc + d.patients, 0)}
-                </p>
-              </div>
-              <Users className="h-8 w-8 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Avg Rating</p>
+                <p className="text-sm text-muted-foreground">Inactive</p>
                 <p className="text-2xl font-bold text-yellow-500">
-                  {(doctors.reduce((acc, d) => acc + d.rating, 0) / doctors.length).toFixed(1)}
+                  {doctors.filter(d => d.doctor.status === "INACTIVE").length}
                 </p>
               </div>
-              <Award className="h-8 w-8 text-yellow-500" />
+              <Stethoscope className="h-8 w-8 text-yellow-500" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Blocked</p>
+                <p className="text-2xl font-bold text-red-500">
+                  {doctors.filter(d => d.doctor.status === "BLOCKED").length}
+                </p>
+              </div>
+              <Stethoscope className="h-8 w-8 text-red-500" />
             </div>
           </CardContent>
         </Card>
@@ -179,11 +205,11 @@ export default function Doctors() {
           <CardTitle>Doctors Directory</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center space-x-4 mb-6">
+          <div className="flex items-center gap-4 mb-6 flex-wrap">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search doctors..."
+                placeholder="Search by name or email..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -191,81 +217,164 @@ export default function Doctors() {
             </div>
           </div>
 
-          {/* Doctors Table */}
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Doctor</TableHead>
-                  <TableHead>Specialization</TableHead>
-                  <TableHead>Experience</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Patients</TableHead>
-                  <TableHead>Rating</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredDoctors.map((doctor) => (
-                  <TableRow key={doctor.id}>
-                    <TableCell>
-                      <div className="flex items-center space-x-3">
-                        <Avatar className="h-12 w-12">
-                          <AvatarImage src="" />
-                          <AvatarFallback className="bg-primary text-primary-foreground">
-                            {doctor.name.split(' ').map(n => n[0]).join('').slice(0,2)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium text-foreground">{doctor.name}</p>
-                          <p className="text-sm text-muted-foreground">{doctor.email}</p>
-                          <p className="text-sm text-muted-foreground">{doctor.phone}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">
-                        {doctor.specialization}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center text-muted-foreground">
-                        <Calendar className="h-4 w-4 mr-2" />
-                        {doctor.experience}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center text-muted-foreground">
-                        <MapPin className="h-4 w-4 mr-2" />
-                        {doctor.location}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center">
-                        <Users className="h-4 w-4 mr-2 text-primary" />
-                        <span className="font-medium">{doctor.patients}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center">
-                        <Award className="h-4 w-4 mr-2 text-yellow-500" />
-                        <span className="font-medium">{doctor.rating}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={getStatusColor(doctor.status)}>
-                        {doctor.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            <>
+              {/* Doctors Table */}
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Doctor</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>DOB</TableHead>
+                      <TableHead>Anniversary</TableHead>
+                      <TableHead>Address</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                  {filteredDoctors.length > 0 ? (
+                      filteredDoctors.map((doctorItem) => (
+                        <TableRow key={doctorItem.id}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium text-foreground">{doctorItem.doctor.name}</p>
+                              <div className="flex gap-1 mt-1 flex-wrap">
+                                {doctorItem.doctor.titles.map((title, idx) => (
+                                  <Badge key={idx} variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-xs">
+                                    {title}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{doctorItem.email}</TableCell>
+                          <TableCell className="text-muted-foreground">{doctorItem.phone}</TableCell>
+                          <TableCell className="text-muted-foreground">{doctorItem.dob || "-"}</TableCell>
+                          <TableCell className="text-muted-foreground">{doctorItem.anniversary || "-"}</TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {doctorItem.doctor.address ? (
+                              <div className="max-w-[200px]">
+                                <p className="truncate">{doctorItem.doctor.address.address}</p>
+                                <p className="text-xs">{doctorItem.doctor.address.city}</p>
+                              </div>
+                            ) : "-"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={getStatusColor(doctorItem.doctor.status)}>
+                              {doctorItem.doctor.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm">
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Actions
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleViewDoctor(doctorItem.id)}>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleEditDoctor(doctorItem.id)}>
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  onClick={() => handleDeleteDoctor(doctorItem.id)}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                          No doctors found
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Pagination */}
+              {lastPage > 1 && (
+                <div className="flex items-center justify-between mt-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Rows per page:</span>
+                    <Select value={limit.toString()} onValueChange={(value) => {
+                      setLimit(Number(value));
+                      setCurrentPage(1);
+                    }}>
+                      <SelectTrigger className="w-[70px] h-8">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="25">25</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      Previous
+                    </Button>
+                    <span className="text-sm text-muted-foreground">
+                      Page {currentPage} of {lastPage}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(prev => Math.min(lastPage, prev + 1))}
+                      disabled={currentPage === lastPage}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
 
-      <AddDoctorDialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} />
+      <AddDoctorDialog 
+        open={isAddDialogOpen} 
+        onOpenChange={setIsAddDialogOpen}
+        onDoctorAdded={handleDoctorAdded}
+      />
+      <EditDoctorDialog
+        open={isEditDialogOpen}
+        onOpenChange={setIsEditDialogOpen}
+        doctorId={selectedDoctorId}
+        onDoctorUpdated={handleDoctorUpdated}
+      />
+      <ViewDoctorDialog
+        open={isViewDialogOpen}
+        onOpenChange={setIsViewDialogOpen}
+        doctorId={selectedDoctorId}
+      />
     </div>
   );
 }
