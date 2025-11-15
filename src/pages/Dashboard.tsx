@@ -8,7 +8,6 @@ import {
   Stethoscope, 
   FlaskConical, 
   Package, 
-  TrendingUp, 
   Calendar,
   Activity,
   Plus,
@@ -20,9 +19,12 @@ import AddDoctorDialog from "@/components/forms/AddDoctorDialog";
 import { Doctor } from "@/services/graphql";
 import AddChemistDialog from "@/components/forms/AddChemistDialog";
 import AddProductDialog from "@/components/forms/AddProductDialog";
+import AddWorkingAreaDialog from "@/components/forms/AddWorkingAreaDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 const Dashboard = () => {
+  useScrollToTop();
   const { dashboardStats } = useAuth();
   const [currentDate] = useState(new Date().toLocaleDateString());
 
@@ -92,14 +94,14 @@ const Dashboard = () => {
     { label: "Add User", icon: Users, action: "user" },
     { label: "Add Doctor", icon: Stethoscope, action: "doctor" },
     { label: "Add Chemist", icon: FlaskConical, action: "chemist" },
-    { label: "Add Product", icon: Package, action: "product" }
+    { label: "Add Product", icon: Package, action: "product" },
+    { label: "New Working Location", icon: Building2, action: "location" }
   ];
 
   const [openDialog, setOpenDialog] = useState<string | null>(null);
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b">
         <div>
           <h1 className="text-4xl font-bold text-foreground mb-2">Dashboard Overview</h1>
@@ -112,8 +114,6 @@ const Dashboard = () => {
           <span className="text-sm font-medium text-foreground">{currentDate}</span>
         </div>
       </div>
-
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {statsCards.map((stat, index) => {
           const Icon = stat.icon;
@@ -146,10 +146,7 @@ const Dashboard = () => {
           );
         })}
       </div>
-
-      {/* Activities and Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Activities */}
         <Card className="shadow-md">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
@@ -185,7 +182,6 @@ const Dashboard = () => {
           </CardContent>
         </Card>
 
-        {/* Quick Actions */}
         <Card className="shadow-md">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
@@ -229,6 +225,7 @@ const Dashboard = () => {
       <AddDoctorDialog open={openDialog === "doctor"} onOpenChange={(open) => !open && setOpenDialog(null)} onDoctorAdded={(doctor: Doctor) => {}} />
       <AddChemistDialog open={openDialog === "chemist"} onOpenChange={(open) => !open && setOpenDialog(null)} />
       <AddProductDialog open={openDialog === "product"} onOpenChange={(open) => !open && setOpenDialog(null)} />
+      <AddWorkingAreaDialog open={openDialog === "location"} onOpenChange={(open) => !open && setOpenDialog(null)} />
     </div>
   );
 };

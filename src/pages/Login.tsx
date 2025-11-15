@@ -16,7 +16,7 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, fetchWorkingAreas } = useAuth();
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
@@ -48,6 +48,15 @@ const Login = () => {
           totalPro: response.data.totalPro
         };
         login(response.data.token, response.data.company, stats);
+        
+        // Fetch working areas after login
+        try {
+          await fetchWorkingAreas(response.data.token);
+        } catch (error) {
+          console.error("Error fetching working areas:", error);
+          // Don't show error to user as this is a background operation
+        }
+        
         toast({
           title: "Login Successful",
           description: response.message || "Welcome to Pharma Admin Portal",

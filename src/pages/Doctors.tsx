@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import AddDoctorDialog from "@/components/forms/AddDoctorDialog";
 import EditDoctorDialog from "@/components/forms/EditDoctorDialog";
 import ViewDoctorDialog from "@/components/forms/ViewDoctorDialog";
@@ -36,8 +36,10 @@ import { getDoctors, DoctorListItem, Doctor } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function Doctors() {
-  const { token } = useAuth();
+  useScrollToTop();
+  const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
+  const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [doctors, setDoctors] = useState<DoctorListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -53,6 +55,13 @@ export default function Doctors() {
       fetchDoctors();
     }
   }, [token, currentPage, limit]);
+
+  // Check and fetch working areas if not present
+  useEffect(() => {
+    if (token && !workingAreas) {
+      fetchWorkingAreas();
+    }
+  }, [token, workingAreas, fetchWorkingAreas]);
 
   const fetchDoctors = async () => {
     if (!token) return;
@@ -215,6 +224,24 @@ export default function Doctors() {
                 className="pl-10"
               />
             </div>
+            <Select value={workingAreaFilter} onValueChange={setWorkingAreaFilter}>
+              <SelectTrigger className="w-[250px]">
+                <SelectValue placeholder="Filter by working area" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Working Areas</SelectItem>
+                {workingAreas?.map((area) => (
+                  <SelectItem key={area.id} value={area.id.toString()} className="py-2">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold text-black leading-tight">{area.workingArea || "N/A"}</span>
+                      <span className="text-xs text-gray-500 font-normal leading-tight">
+                        {[area.district, area.city, area.state].filter(Boolean).join(", ") || "No location details"}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {isLoading ? (

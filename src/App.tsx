@@ -10,6 +10,7 @@ import Users from "./pages/Users";
 import Doctors from "./pages/Doctors";
 import Chemists from "./pages/Chemists";
 import Products from "./pages/Products";
+import Locations from "./pages/Locations";
 import OrganizationStructure from "./pages/OrganizationStructure";
 import Analytics from "./pages/Analytics";
 import NotFound from "./pages/NotFound";
@@ -81,6 +82,16 @@ const App = () => (
             <ProtectedRoute>
               <DashboardLayout>
                 <Products />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/locations"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <Locations />
               </DashboardLayout>
             </ProtectedRoute>
           }

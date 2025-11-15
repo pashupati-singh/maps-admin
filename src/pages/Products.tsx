@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import AddProductDialog from "@/components/forms/AddProductDialog";
 import ViewProductDialog from "@/components/forms/ViewProductDialog";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 const mockProducts = [
   {
@@ -81,6 +82,7 @@ const mockProducts = [
 ];
 
 export default function Products() {
+  useScrollToTop();
   const [searchTerm, setSearchTerm] = useState("");
   const [products] = useState(mockProducts);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);

@@ -15,14 +15,17 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { getChemists, ChemistListItem } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import AddChemistDialog from "@/components/forms/AddChemistDialog";
 import ViewChemistDialog from "@/components/forms/ViewChemistDialog";
 import EditChemistDialog from "@/components/forms/EditChemistDialog";
 
 const Chemists = () => {
-  const { token } = useAuth();
+  useScrollToTop();
+  const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [chemists, setChemists] = useState<ChemistListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -35,6 +38,13 @@ const Chemists = () => {
   useEffect(() => {
     fetchChemists();
   }, [currentPage, limit]);
+
+  // Check and fetch working areas if not present
+  useEffect(() => {
+    if (token && !workingAreas) {
+      fetchWorkingAreas();
+    }
+  }, [token, workingAreas, fetchWorkingAreas]);
 
   const fetchChemists = async () => {
     if (!token) return;
@@ -162,6 +172,24 @@ const Chemists = () => {
                 className="pl-10"
               />
             </div>
+            <Select value={workingAreaFilter} onValueChange={setWorkingAreaFilter}>
+              <SelectTrigger className="w-[250px]">
+                <SelectValue placeholder="Filter by working area" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Working Areas</SelectItem>
+                {workingAreas?.map((area) => (
+                  <SelectItem key={area.id} value={area.id.toString()} className="py-2">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold text-black leading-tight">{area.workingArea || "N/A"}</span>
+                      <span className="text-xs text-gray-500 font-normal leading-tight">
+                        {[area.district, area.city, area.state].filter(Boolean).join(", ") || "No location details"}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="rounded-md border">
             <Table>

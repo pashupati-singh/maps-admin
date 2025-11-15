@@ -27,6 +27,7 @@ import {
   User,
   LogOut,
   Stethoscope as PharmaLogo,
+  MapPin,
 } from "lucide-react";
 
 const sidebarItems = [
@@ -59,6 +60,11 @@ const sidebarItems = [
     title: "Products", 
     url: "/products", 
     icon: Package,
+  },
+    { 
+    title: "Locations", 
+    url: "/locations", 
+    icon: MapPin,
   },
   { 
     title: "Sales & Analytics", 

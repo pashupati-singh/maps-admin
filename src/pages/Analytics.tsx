@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { format, addDays, addMonths, subDays, subMonths } from "date-fns";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 type ViewMode = "daily" | "weekly" | "monthly" | "quarterly" | "halfYearly" | "yearly";
 
@@ -56,6 +57,7 @@ const generateLineData = (date: Date, mode: ViewMode) => {
 };
 
 export default function Analytics() {
+  useScrollToTop();
   const [showLineChart, setShowLineChart] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<ViewMode>("monthly");

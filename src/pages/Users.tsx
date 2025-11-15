@@ -28,23 +28,24 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { getUsers, User } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { set } from "date-fns";
 // import AssignUserDialog from "@/components/forms/AssignUserDialog";
 
 export default function Users() {
-  const { token } = useAuth();
+  useScrollToTop();
+  const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [users, setUsers] = useState<User[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -84,12 +85,22 @@ export default function Users() {
     fetchUsers();
   }, [token, currentPage, limit]);
 
+  // Check and fetch working areas if not present
+  useEffect(() => {
+    if (token && !workingAreas) {
+      fetchWorkingAreas();
+    }
+  }, [token, workingAreas, fetchWorkingAreas]);
+
   const filteredUsers = users.filter(user => {
     const matchesSearch = 
       (user.name?.toLowerCase().includes(searchTerm.toLowerCase()) || false) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
+    
+    // Note: Working area filtering will be implemented when user data includes working area info
+    // const matchesWorkingArea = workingAreaFilter === "all" || user.workingAreaId === Number(workingAreaFilter);
     
     return matchesSearch && matchesRole;
   });
@@ -107,8 +118,7 @@ export default function Users() {
     setUsers(users.map(u => u.id === updatedUser.id ? updatedUser : u));
   };
 
-  const handleDeleteUser = (userId: number) => {
-    
+  const handleDeleteUser = (_userId: number) => {
     toast({
       title: "Info",
       description: "Delete functionality will be implemented soon",
@@ -134,8 +144,8 @@ export default function Users() {
   };
 
   const handleAssignUser = (user: User) => {
-    setIsAssignDialogOpen(true);
     setSelectedUser(user);
+    // setIsAssignDialogOpen(true); // Uncomment when AssignUserDialog is implemented
 };
 
 
@@ -238,6 +248,24 @@ export default function Users() {
                 <SelectItem value="MR">MR</SelectItem>
                 <SelectItem value="ABM">ABM</SelectItem>
                 <SelectItem value="ZM">ZM</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={workingAreaFilter} onValueChange={setWorkingAreaFilter}>
+              <SelectTrigger className="w-[250px]">
+                <SelectValue placeholder="Filter by working area" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Working Areas</SelectItem>
+                {workingAreas?.map((area) => (
+                  <SelectItem key={area.id} value={area.id.toString()} className="py-2">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold text-black leading-tight">{area.workingArea || "N/A"}</span>
+                      <span className="text-xs text-gray-500 font-normal leading-tight">
+                        {[area.district, area.city, area.state].filter(Boolean).join(", ") || "No location details"}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

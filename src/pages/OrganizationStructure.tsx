@@ -1,6 +1,7 @@
 import Tree from "react-d3-tree";
 import { ChevronDown, ChevronRight, Building2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 const treeData = [
   {
@@ -109,6 +110,7 @@ const renderCustomNode = ({ nodeDatum, toggleNode }: any) => {
 };
 
 export default function OrganizationStructure() {
+  useScrollToTop();
   return (
     <div className="p-6 space-y-6">
       {/* Header */}

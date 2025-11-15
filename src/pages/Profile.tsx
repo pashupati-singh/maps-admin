@@ -18,8 +18,10 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateCompany, CompanyInput, CompanyContact } from "@/services/graphql";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 export default function Profile() {
+  useScrollToTop();
   const { company, token } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   

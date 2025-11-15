@@ -1,12 +1,15 @@
 const GRAPHQL_URL = "https://maps-gray.vercel.app/api/graphql";
-// const GRAPHQL_URL = "http://localhost:3000/api/graphql";
-
 
 export interface GraphQLResponse<T = any> {
   code: number;
   success: boolean;
   message: string;
   data?: T;
+  lastPage?: number;
+}
+
+export interface PaginatedGraphQLResponse<T = any> extends GraphQLResponse<T> {
+  lastPage?: number;
 }
 
 export interface CompanyAddress {
@@ -106,7 +109,7 @@ export async function graphqlRequest<T = any>(
       localStorage.removeItem("auth_token");
       localStorage.removeItem("company_data");
       localStorage.removeItem("dashboard_stats");
-      window.location.href = "/";
+      window.location.href = "/login";
       throw new Error("Session expired. Please login again.");
     }
 
@@ -335,6 +338,7 @@ export async function getUsers(
           status
           joiningDate
         }
+      
       }
     }
   `;
@@ -498,6 +502,55 @@ export interface UpdateDoctorCompanyInput {
   dob?: string;
   anniversary?: string;
   approxTarget?: number;
+}
+
+// Product Management Types and Functions
+export interface ProductDetails {
+  mrp?: number;
+  size?: string;
+  category?: string;
+  strength?: string;
+  dosageForm?: string;
+  expiryDate?: string;
+  description?: string;
+  genericName?: string;
+  manufacturer?: string;
+  manufacturingDate?: string;
+  [key: string]: any; // Allow additional dynamic fields
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  type: string;
+  salt: string;
+  details: ProductDetails;
+}
+
+export async function getProductsByCompany(
+  token: string,
+  page: number = 1,
+  limit: number = 10
+): Promise<GraphQLResponse<Product[]> & { lastPage?: number }> {
+  const query = `
+    query GetProductsByCompany($page: Int, $limit: Int) {
+      getProductsByCompany(page: $page, limit: $limit) {
+        code
+        success
+        message
+        lastPage
+        data {
+          id
+          name
+          type
+          salt
+          details
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<Product[]>(query, { page, limit }, token);
 }
 
 export interface UpdateChemistCompanyInput {
@@ -899,5 +952,223 @@ export async function updateChemistCompany(
   return {
     ...result,
     data: result.data?.chemistCompany || result.data,
+  };
+}
+
+// Working Area Types and Functions
+export interface WorkingArea {
+  id: number;
+  state: string | null;
+  city: string | null;
+  district: string | null;
+  workingArea: string | null;
+}
+
+export interface CreateWorkingAreaInput {
+  state: string;
+  city: string;
+  district: string;
+  workingArea: string;
+}
+
+export interface UpdateWorkingAreaInput {
+  id: number;
+  state?: string | null;
+  city?: string | null;
+  district?: string | null;
+  workingArea?: string | null;
+}
+
+export async function createWorkingArea(
+  token: string,
+  data: CreateWorkingAreaInput
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation CreateWorkingArea($data: CreateWorkingAreaInput!) {
+      createWorkingArea(data: $data) {
+        code
+        success
+        message
+      }
+    }
+  `;
+
+  return graphqlRequest(query, { data }, token);
+}
+
+export async function getWorkingAreasByCompanyId(
+  token: string,
+  page: number = 1,
+  limit: number = 10
+): Promise<PaginatedGraphQLResponse<WorkingArea[]>> {
+  const query = `
+    query GetWorkingAreasByCompanyId($page: Int, $limit: Int) {
+      getWorkingAreasByCompanyId(page: $page, limit: $limit) {
+        code
+        success
+        message
+        lastPage
+        data {
+          id
+          state
+          city
+          district
+          workingArea
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { page, limit }, token);
+  return {
+    code: result.code,
+    success: result.success,
+    message: result.message,
+    data: result.data,
+    lastPage: result?.lastPage || 0,
+  };
+}
+
+export async function updateWorkingArea(
+  token: string,
+  data: UpdateWorkingAreaInput
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation UpdateWorkingArea($data: UpdateWorkingAreaInput!) {
+      updateWorkingArea(data: $data) {
+        code
+        success
+        message
+      }
+    }
+  `;
+
+  return graphqlRequest(query, { data }, token);
+}
+
+export async function deleteWorkingArea(
+  token: string,
+  id: number
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation DeleteWorkingArea($deleteWorkingAreaId: Int!) {
+      deleteWorkingArea(id: $deleteWorkingAreaId) {
+        code
+        success
+        message
+      }
+    }
+  `;
+
+  return graphqlRequest(query, { deleteWorkingAreaId: id }, token);
+}
+
+// Assignment Types and Functions
+export interface AssignEntitiesToWorkingAreaInput {
+  workingAreaId: number;
+  doctorCompanyIds: number[];
+  chemistCompanyIds: number[];
+  userIds: number[];
+}
+
+export async function assignEntitiesToWorkingArea(
+  token: string,
+  data: AssignEntitiesToWorkingAreaInput
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation AssignEntitiesToWorkingArea($data: AssignEntitiesToWorkingAreaInput!) {
+      assignEntitiesToWorkingArea(data: $data) {
+        code
+        success
+        message
+      }
+    }
+  `;
+
+  return graphqlRequest(query, { data }, token);
+}
+
+// Working Area Data Types
+export interface WorkingAreaUser {
+  id?: number;
+  name?: string;
+  role: string;
+  phone: string;
+  isInWorkingArea: boolean;
+}
+
+export interface WorkingAreaDoctorCompany {
+  id?: number;
+  email: string;
+  doctor: {
+    name: string;
+    titles: string[];
+  };
+  isInWorkingArea: boolean;
+}
+
+export interface WorkingAreaChemistCompany {
+  id?: number;
+  phone: string;
+  chemist: {
+    name: string;
+    titles: string[];
+  };
+  isInWorkingArea: boolean;
+}
+
+export interface WorkingAreaData {
+  user: WorkingAreaUser[];
+  doctorCompany: WorkingAreaDoctorCompany[];
+  chemistCompany: WorkingAreaChemistCompany[];
+}
+
+export async function getWorkingAreaData(
+  token: string,
+  workingAreaId: number
+): Promise<GraphQLResponse<WorkingAreaData>> {
+  const query = `
+    query GetWorkingAreaData($workingAreaId: Int!) {
+      getWorkingAreaData(workingAreaId: $workingAreaId) {
+        code
+        success
+        message
+        data {
+          user {
+            id
+            name
+            role
+            phone
+            isInWorkingArea
+          }
+          doctorCompany {
+            id
+            email
+            doctor {
+              name
+              titles
+            }
+            isInWorkingArea
+          }
+          chemistCompany {
+            id
+            phone
+            chemist {
+              name
+              titles
+            }
+            isInWorkingArea
+          }
+        }
+      }
+    }
+  `;
+
+  const result = await graphqlRequest<any>(query, { workingAreaId }, token);
+  return {
+    code: result.code,
+    success: result.success,
+    message: result.message,
+    data: result.data,
   };
 }
