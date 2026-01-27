@@ -28,6 +28,8 @@ import {
   LogOut,
   Stethoscope as PharmaLogo,
   MapPin,
+  Calendar,
+  CalendarDays,
 } from "lucide-react";
 
 const sidebarItems = [
@@ -65,6 +67,16 @@ const sidebarItems = [
     title: "Locations", 
     url: "/locations", 
     icon: MapPin,
+  },
+  { 
+    title: "Company Calendar", 
+    url: "/calendar", 
+    icon: Calendar,
+  },
+  { 
+    title: "Daily Plans", 
+    url: "/daily-plans", 
+    icon: CalendarDays,
   },
   { 
     title: "Sales & Analytics", 

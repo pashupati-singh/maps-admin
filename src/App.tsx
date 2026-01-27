@@ -13,6 +13,8 @@ import Products from "./pages/Products";
 import Locations from "./pages/Locations";
 import OrganizationStructure from "./pages/OrganizationStructure";
 import Analytics from "./pages/Analytics";
+import CompanyCalendar from "./pages/CompanyCalendar";
+import DailyPlans from "./pages/DailyPlans";
 import NotFound from "./pages/NotFound";
 
 // Protected Route wrapper
@@ -102,6 +104,26 @@ const App = () => (
             <ProtectedRoute>
               <DashboardLayout>
                 <Analytics />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <CompanyCalendar />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/daily-plans"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <DailyPlans />
               </DashboardLayout>
             </ProtectedRoute>
           }

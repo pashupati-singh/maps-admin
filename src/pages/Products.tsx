@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,9 @@ import {
   AlertCircle,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  RotateCcw,
+  Loader2
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -30,73 +32,70 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/hooks/use-toast";
+import { getProductsByCompany, Product } from "@/services/graphql";
+import { useAuth } from "@/contexts/AuthContext";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useDebounce } from "@/hooks/useDebounce";
 import AddProductDialog from "@/components/forms/AddProductDialog";
 import ViewProductDialog from "@/components/forms/ViewProductDialog";
-import { useScrollToTop } from "@/hooks/useScrollToTop";
-
-const mockProducts = [
-  {
-    id: 1,
-    name: "Aspirin 500mg",
-    category: "Pain Relief",
-    manufacturer: "PharmaCorp Ltd",
-    price: "$12.99",
-    stock: 450,
-    batchNumber: "ASP2025001",
-    expiryDate: "2026-12-31",
-    status: "In Stock"
-  },
-  {
-    id: 2,
-    name: "Amoxicillin 250mg",
-    category: "Antibiotics",
-    manufacturer: "MediCare Inc",
-    price: "$24.50",
-    stock: 230,
-    batchNumber: "AMX2025012",
-    expiryDate: "2026-08-15",
-    status: "In Stock"
-  },
-  {
-    id: 3,
-    name: "Metformin 1000mg",
-    category: "Diabetes",
-    manufacturer: "HealthPlus",
-    price: "$18.75",
-    stock: 15,
-    batchNumber: "MET2025003",
-    expiryDate: "2025-11-20",
-    status: "Low Stock"
-  },
-  {
-    id: 4,
-    name: "Lisinopril 10mg",
-    category: "Cardiovascular",
-    manufacturer: "PharmaCorp Ltd",
-    price: "$32.00",
-    stock: 0,
-    batchNumber: "LIS2024089",
-    expiryDate: "2025-03-10",
-    status: "Out of Stock"
-  }
-];
 
 export default function Products() {
   useScrollToTop();
+  const { token } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [products] = useState(mockProducts);
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [lastPage, setLastPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.manufacturer.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const fetchProducts = useCallback(async () => {
+    if (!token) return;
+
+    setIsLoading(true);
+    try {
+      const search = debouncedSearchTerm.trim() || undefined;
+      const response = await getProductsByCompany(token, currentPage, limit, search);
+      
+      if (response.success && response.data) {
+        setProducts(response.data);
+        if (response.lastPage) {
+          setLastPage(response.lastPage);
+        }
+      } else {
+        toast({
+          title: "Error",
+          description: response.message || "Failed to fetch products",
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "An error occurred while fetching products",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token, currentPage, limit, debouncedSearchTerm]);
+
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [debouncedSearchTerm]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+  };
 
   const handleAddProduct = () => {
     setIsAddDialogOpen(true);
@@ -126,7 +125,12 @@ export default function Products() {
     }
   };
 
-  const totalValue = products.reduce((acc, p) => acc + (parseFloat(p.price.replace('$', '')) * p.stock), 0);
+  // Calculate stats from products
+  const totalValue = products.reduce((acc, p) => {
+    const mrp = p.details?.mrp || 0;
+    // Note: Stock information might not be in the API response, adjust based on actual data
+    return acc + mrp;
+  }, 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -163,9 +167,9 @@ export default function Products() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Stock</p>
+                <p className="text-sm text-muted-foreground">Product Types</p>
                 <p className="text-2xl font-bold text-green-500">
-                  {products.reduce((acc, p) => acc + p.stock, 0)}
+                  {new Set(products.map(p => p.type)).size}
                 </p>
               </div>
               <Boxes className="h-8 w-8 text-green-500" />
@@ -191,9 +195,9 @@ export default function Products() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Low Stock</p>
+                <p className="text-sm text-muted-foreground">Categories</p>
                 <p className="text-2xl font-bold text-yellow-500">
-                  {products.filter(p => p.status === "Low Stock" || p.status === "Out of Stock").length}
+                  {new Set(products.map(p => p.details?.category).filter(Boolean)).size}
                 </p>
               </div>
               <AlertCircle className="h-8 w-8 text-yellow-500" />
@@ -212,110 +216,127 @@ export default function Products() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search products..."
+                placeholder="Search by name, salt, category, or manufacturer..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
               />
             </div>
+            <Button 
+              variant="outline" 
+              onClick={handleResetFilters}
+              className="flex items-center gap-2"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset
+            </Button>
           </div>
 
           {/* Products Table */}
           <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product Name</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Manufacturer</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Stock</TableHead>
-                  <TableHead>Batch Number</TableHead>
-                  <TableHead>Expiry Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredProducts.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell>
-                      <div className="flex items-center space-x-3">
-                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <Package className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-foreground">{product.name}</p>
-                          <p className="text-sm text-muted-foreground">ID: {product.id}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">
-                        {product.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {product.manufacturer}
-                    </TableCell>
-                    <TableCell>
-                      <span className="font-semibold text-foreground">{product.price}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className={`font-medium ${
-                        product.stock === 0 ? 'text-red-500' : 
-                        product.stock < 50 ? 'text-yellow-500' : 
-                        'text-green-500'
-                      }`}>
-                        {product.stock}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground font-mono text-sm">
-                      {product.batchNumber}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(product.expiryDate).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={getStatusColor(product.status)}>
-                        {product.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4 mr-2" />
-                            Actions
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleViewProduct(product)}>
-                            <Eye className="h-4 w-4 mr-2" />
-                            View Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleEditProduct(product)}>
-                            <Edit className="h-4 w-4 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            onClick={() => handleDeleteProduct(product.id)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+            {isLoading ? (
+              <div className="p-8 text-center text-muted-foreground flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin mr-2" />
+                Loading products...
+              </div>
+            ) : products.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">No products found</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product Name</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Salt</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Manufacturer</TableHead>
+                    <TableHead>MRP</TableHead>
+                    <TableHead>Strength</TableHead>
+                    <TableHead>Expiry Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {products.map((product) => (
+                    <TableRow key={product.id}>
+                      <TableCell>
+                        <div className="flex items-center space-x-3">
+                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <Package className="h-5 w-5 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-foreground">{product.name}</p>
+                            <p className="text-sm text-muted-foreground">ID: {product.id}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">
+                          {product.type}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {product.salt}
+                      </TableCell>
+                      <TableCell>
+                        {product.details?.category ? (
+                          <Badge variant="outline" className="bg-purple-500/10 text-purple-500 border-purple-500/20">
+                            {product.details.category}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">N/A</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {product.details?.manufacturer || "N/A"}
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-semibold text-foreground">
+                          ₹{product.details?.mrp || "N/A"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {product.details?.strength || "N/A"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {product.details?.expiryDate || "N/A"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <Edit className="h-4 w-4 mr-2" />
+                              Actions
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleViewProduct(product)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEditProduct(product)}>
+                              <Edit className="h-4 w-4 mr-2" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              onClick={() => handleDeleteProduct(product.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </div>
 
           {/* Pagination */}
-          {filteredProducts.length > 0 && (
+          {!isLoading && products.length > 0 && (
             <div className="mt-6 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Rows per page:</span>

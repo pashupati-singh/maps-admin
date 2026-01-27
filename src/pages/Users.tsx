@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,12 +23,14 @@ import {
   Phone,
   Shield,
   Edit,
-  Trash2
+  Trash2,
+  RotateCcw
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getUsers, User } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useDebounce } from "@/hooks/useDebounce";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +43,7 @@ export default function Users() {
   useScrollToTop();
   const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [users, setUsers] = useState<User[]>([]);
@@ -52,12 +55,16 @@ export default function Users() {
   const [limit, setLimit] = useState(10);
   const [lastPage, setLastPage] = useState(1);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     if (!token) return;
     
     setIsLoading(true);
     try {
-      const response = await getUsers(token, currentPage, limit);
+      const search = debouncedSearchTerm.trim() || undefined;
+      const role = roleFilter !== "all" ? (roleFilter as "MR" | "ABM" | "ZM") : undefined;
+      const workingAreaId = workingAreaFilter !== "all" ? Number(workingAreaFilter) : undefined;
+      
+      const response = await getUsers(token, currentPage, limit, search, role, workingAreaId);
       if (response.success && response.data) {
         setUsers(response.data);
         if (response.lastPage) {
@@ -79,11 +86,15 @@ export default function Users() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token, currentPage, limit, debouncedSearchTerm, roleFilter, workingAreaFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [debouncedSearchTerm, roleFilter, workingAreaFilter]);
 
   useEffect(() => {
     fetchUsers();
-  }, [token, currentPage, limit]);
+  }, [fetchUsers]);
 
   // Check and fetch working areas if not present
   useEffect(() => {
@@ -92,21 +103,14 @@ export default function Users() {
     }
   }, [token, workingAreas, fetchWorkingAreas]);
 
-  const filteredUsers = users.filter(user => {
-    const matchesSearch = 
-      (user.name?.toLowerCase().includes(searchTerm.toLowerCase()) || false) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesRole = roleFilter === "all" || user.role === roleFilter;
-    
-    // Note: Working area filtering will be implemented when user data includes working area info
-    // const matchesWorkingArea = workingAreaFilter === "all" || user.workingAreaId === Number(workingAreaFilter);
-    
-    return matchesSearch && matchesRole;
-  });
-
   const handleAddUser = () => {
     setIsAddDialogOpen(true);
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setRoleFilter("all");
+    setWorkingAreaFilter("all");
   };
 
   const handleEditUser = (user: User) => {
@@ -268,13 +272,21 @@ export default function Users() {
                 ))}
               </SelectContent>
             </Select>
+            <Button 
+              variant="outline" 
+              onClick={handleResetFilters}
+              className="flex items-center gap-2"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset
+            </Button>
           </div>
 
           {/* Users Table */}
           <div className="rounded-md border">
             {isLoading ? (
               <div className="p-8 text-center text-muted-foreground">Loading users...</div>
-            ) : filteredUsers.length === 0 ? (
+            ) : users.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">No users found</div>
             ) : (
               <Table>
@@ -290,7 +302,7 @@ export default function Users() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredUsers.map((user) => (
+                  {users.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell>
                         <div className="flex items-center space-x-3">
@@ -371,7 +383,7 @@ export default function Users() {
           </div>
 
           {/* Pagination */}
-          {!isLoading && filteredUsers.length > 0 && (
+          {!isLoading && users.length > 0 && (
             <div className="mt-6 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Rows per page:</span>

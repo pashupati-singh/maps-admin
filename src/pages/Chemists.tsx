@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Users, UserCheck, UserX, ShieldAlert, Eye, Pencil, Trash2, Edit } from "lucide-react";
+import { Plus, Search, Users, UserCheck, UserX, ShieldAlert, Eye, Pencil, Trash2, Edit, RotateCcw } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { getChemists, ChemistListItem } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useDebounce } from "@/hooks/useDebounce";
 import AddChemistDialog from "@/components/forms/AddChemistDialog";
 import ViewChemistDialog from "@/components/forms/ViewChemistDialog";
 import EditChemistDialog from "@/components/forms/EditChemistDialog";
@@ -25,6 +26,7 @@ const Chemists = () => {
   const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [chemists, setChemists] = useState<ChemistListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 500);
   const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
@@ -35,23 +37,15 @@ const Chemists = () => {
   const [limit, setLimit] = useState(10);
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    fetchChemists();
-  }, [currentPage, limit]);
-
-  // Check and fetch working areas if not present
-  useEffect(() => {
-    if (token && !workingAreas) {
-      fetchWorkingAreas();
-    }
-  }, [token, workingAreas, fetchWorkingAreas]);
-
-  const fetchChemists = async () => {
+  const fetchChemists = useCallback(async () => {
     if (!token) return;
 
     setIsLoading(true);
     try {
-      const response = await getChemists(token, currentPage, limit);
+      const search = debouncedSearchQuery.trim() || undefined;
+      const workingAreaId = workingAreaFilter !== "all" ? Number(workingAreaFilter) : undefined;
+      
+      const response = await getChemists(token, currentPage, limit, search, workingAreaId);
       
       if (response.success && response.data) {
         setChemists(response.data);
@@ -72,15 +66,27 @@ const Chemists = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token, currentPage, limit, debouncedSearchQuery, workingAreaFilter]);
 
-  const filteredChemists = chemists.filter((item) => {
-    const searchLower = searchQuery.toLowerCase();
-    return (
-      item.chemist.name.toLowerCase().includes(searchLower) ||
-      item.email.toLowerCase().includes(searchLower)
-    );
-  });
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [debouncedSearchQuery, workingAreaFilter]);
+
+  useEffect(() => {
+    fetchChemists();
+  }, [fetchChemists]);
+
+  // Check and fetch working areas if not present
+  useEffect(() => {
+    if (token && !workingAreas) {
+      fetchWorkingAreas();
+    }
+  }, [token, workingAreas, fetchWorkingAreas]);
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setWorkingAreaFilter("all");
+  };
 
   const stats = {
     total: chemists.length,
@@ -190,6 +196,14 @@ const Chemists = () => {
                 ))}
               </SelectContent>
             </Select>
+            <Button 
+              variant="outline" 
+              onClick={handleResetFilters}
+              className="flex items-center gap-2"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset
+            </Button>
           </div>
           <div className="rounded-md border">
             <Table>
@@ -213,14 +227,14 @@ const Chemists = () => {
                       Loading...
                     </TableCell>
                   </TableRow>
-                ) : filteredChemists.length === 0 ? (
+                ) : chemists.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       No chemists found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredChemists.map((item) => (
+                  chemists.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>
                         <div>

@@ -1,4 +1,6 @@
-const GRAPHQL_URL = "https://maps-gray.vercel.app/api/graphql";
+// const GRAPHQL_URL = "https://maps-gray.vercel.app/api/graphql";
+// const GRAPHQL_URL = "https://maps-qon8.onrender.com/api/graphql";
+ const GRAPHQL_URL = "http://localhost:4000/api/graphql";
 
 export interface GraphQLResponse<T = any> {
   code: number;
@@ -319,11 +321,14 @@ export async function updateUser(
 export async function getUsers(
   token: string,
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  search?: string,
+  role?: "MR" | "ABM" | "ZM",
+  workingAreaId?: number
 ): Promise<GraphQLResponse<User[]> & { lastPage?: number }> {
   const query = `
-    query GetUsers($page: Int, $limit: Int) {
-      getUsers(page: $page, limit: $limit) {
+    query GetUsers($page: Int, $limit: Int, $search: String, $role: UserRole, $workingAreaId: Int) {
+      getUsers(page: $page, limit: $limit, search: $search, role: $role, workingAreaId: $workingAreaId) {
         code
         success
         message
@@ -343,7 +348,12 @@ export async function getUsers(
     }
   `;
 
-  return graphqlRequest<User[]>(query, { page, limit }, token);
+  const variables: Record<string, any> = { page, limit };
+  if (search) variables.search = search;
+  if (role) variables.role = role;
+  if (workingAreaId) variables.workingAreaId = workingAreaId;
+
+  return graphqlRequest<User[]>(query, variables, token);
 }
 
 // Doctor Management Types and Functions
@@ -530,11 +540,12 @@ export interface Product {
 export async function getProductsByCompany(
   token: string,
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  search?: string
 ): Promise<GraphQLResponse<Product[]> & { lastPage?: number }> {
   const query = `
-    query GetProductsByCompany($page: Int, $limit: Int) {
-      getProductsByCompany(page: $page, limit: $limit) {
+    query GetProductsByCompany($page: Int, $limit: Int, $search: String) {
+      getProductsByCompany(page: $page, limit: $limit, search: $search) {
         code
         success
         message
@@ -550,7 +561,10 @@ export async function getProductsByCompany(
     }
   `;
 
-  return graphqlRequest<Product[]>(query, { page, limit }, token);
+  const variables: Record<string, any> = { page, limit };
+  if (search) variables.search = search;
+
+  return graphqlRequest<Product[]>(query, variables, token);
 }
 
 export interface UpdateChemistCompanyInput {
@@ -606,11 +620,13 @@ export interface UpdateDoctorInput {
 export async function getDoctors(
   token: string,
   page: number = 1,
-  limit: number = 20
+  limit: number = 20,
+  search?: string,
+  workingAreaId?: number
 ): Promise<GraphQLResponse<DoctorListItem[]> & { lastPage?: number }> {
   const query = `
-    query Doctors($page: Int, $limit: Int) {
-      doctors(page: $page, limit: $limit) {
+    query Doctors($page: Int, $limit: Int, $search: String, $workingAreaId: Int) {
+      doctors(page: $page, limit: $limit, search: $search, workingAreaId: $workingAreaId) {
         code
         success
         message
@@ -639,7 +655,11 @@ export async function getDoctors(
     }
   `;
 
-  const result = await graphqlRequest<any>(query, { page, limit }, token) as any;
+  const variables: Record<string, any> = { page, limit };
+  if (search) variables.search = search;
+  if (workingAreaId) variables.workingAreaId = workingAreaId;
+
+  const result = await graphqlRequest<any>(query, variables, token) as any;
   return {
     code: result.code,
     success: result.success,
@@ -825,11 +845,13 @@ export async function updateDoctorCompany(
 export async function getChemists(
   token: string,
   page: number = 1,
-  limit: number = 20
+  limit: number = 20,
+  search?: string,
+  workingAreaId?: number
 ): Promise<GraphQLResponse<ChemistListItem[]> & { lastPage?: number }> {
   const query = `
-    query Chemists($page: Int, $limit: Int) {
-      chemists(page: $page, limit: $limit) {
+    query Chemists($page: Int, $limit: Int, $search: String, $workingAreaId: Int) {
+      chemists(page: $page, limit: $limit, search: $search, workingAreaId: $workingAreaId) {
         code
         success
         message
@@ -859,7 +881,11 @@ export async function getChemists(
     }
   `;
 
-  const result = await graphqlRequest<any>(query, { page, limit }, token) as any;
+  const variables: Record<string, any> = { page, limit };
+  if (search) variables.search = search;
+  if (workingAreaId) variables.workingAreaId = workingAreaId;
+
+  const result = await graphqlRequest<any>(query, variables, token) as any;
   return {
     code: result.code,
     success: result.success,
@@ -1171,4 +1197,221 @@ export async function getWorkingAreaData(
     message: result.message,
     data: result.data,
   };
+}
+
+export interface DateWiseCalendar {
+  date: string;
+  type: string;
+  reason?: string;
+}
+
+export interface CompanyCalendarData {
+  DateWiseCalendar: DateWiseCalendar[];
+}
+
+export interface UpsertCompanyCalendarInput {
+  month: string;
+  year: number;
+  dateWiseCalendar: DateWiseCalendar[];
+}
+
+export async function getCompanyCalendar(
+  token: string,
+  year: number
+): Promise<GraphQLResponse<CompanyCalendarData>> {
+  const query = `
+    query GetCompanyCalendar($year: Int!) {
+      getCompanyCalendar(year: $year) {
+        code
+        success
+        message
+        data {
+          DateWiseCalendar {
+            date
+            type
+            reason
+          }
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<CompanyCalendarData>(query, { year }, token);
+}
+
+export async function upsertCompanyCalendars(
+  token: string,
+  data: UpsertCompanyCalendarInput[]
+): Promise<GraphQLResponse<any>> {
+  const query = `
+    mutation UpsertCompanyCalendars($data: [UpsertCompanyCalendarInput!]!) {
+      upsertCompanyCalendars(data: $data) {
+        code
+        success
+        message
+      }
+    }
+  `;
+
+  return graphqlRequest<any>(query, { data }, token);
+}
+
+// Daily Plans Types and Functions
+export interface DailyPlanMember {
+  name: string;
+  phone: string;
+  role: string;
+  image?: string | null;
+}
+
+export interface DailyPlanWorkingArea {
+  state: string;
+  city: string;
+  district: string;
+  workingArea: string;
+}
+
+export interface DailyPlan {
+  id: number;
+  isApproved: boolean;
+  workTogether: boolean;
+  isWorkTogetherConfirmed: boolean;
+  isRejected: boolean;
+  planDate: string; // timestamp as string
+  notes?: string | null;
+  mr: DailyPlanMember;
+  abm?: DailyPlanMember | null;
+  WorkingArea: DailyPlanWorkingArea;
+  createdBy: string;
+}
+
+export interface DailyPlanDoctor {
+  dcr: boolean;
+  status: "pending" | "completed" | "failed" | "missed";
+  DoctorCompany: {
+    email: string;
+    doctor: {
+      name: string;
+      titles: string[];
+    };
+  };
+}
+
+export interface DailyPlanChemist {
+  dcr: boolean;
+  status: "pending" | "completed" | "failed" | "missed";
+  ChemistCompany: {
+    email: string;
+    phone: string;
+    chemist: {
+      name: string;
+    };
+  };
+}
+
+export interface DailyPlanDetail {
+  createdBy: string;
+  doctors: DailyPlanDoctor[];
+  chemists: DailyPlanChemist[];
+  WorkingArea: DailyPlanWorkingArea;
+}
+
+export interface DailyPlanCompanyFilter {
+  memberId?: number;
+  memberRole?: "MR" | "ABM" | "ZM";
+  workingAreaId?: number;
+  startDate?: string; // DD/MM/YYYY format
+  endDate?: string; // DD/MM/YYYY format
+}
+
+export async function getDailyPlansByCompanyId(
+  token: string,
+  filter?: DailyPlanCompanyFilter
+): Promise<GraphQLResponse<DailyPlan[]>> {
+  const query = `
+    query GetDailyPlansByCompanyId($filter: DailyPlanCompanyFilter) {
+      getDailyPlansByCompanyId(filter: $filter) {
+        code
+        message
+        success
+        data {
+          id
+          isApproved
+          workTogether
+          isWorkTogetherConfirmed
+          isRejected
+          planDate
+          notes
+          mr {
+            phone
+            role
+            name
+            image
+          }
+          abm {
+            name
+            phone
+            role
+          }
+          WorkingArea {
+            state
+            city
+            district
+            workingArea
+          }
+            createdBy
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<DailyPlan[]>(query, { filter }, token);
+}
+
+export async function getDailyPlanById(
+  token: string,
+  id: number
+): Promise<GraphQLResponse<DailyPlanDetail>> {
+  const query = `
+    query GetDailyPlanById($getDailyPlanByIdId: Int!) {
+      getDailyPlanById(id: $getDailyPlanByIdId) {
+        code
+        success
+        message
+        data {
+          createdBy
+          doctors {
+            dcr
+            DoctorCompany {
+              email
+              doctor {
+                name
+                titles
+              }
+            }
+            status
+          }
+          chemists {
+            status
+            dcr
+            ChemistCompany {
+              email
+              phone
+              chemist {
+                name
+              }
+            }
+          }
+          WorkingArea {
+            state
+            city
+            district
+            workingArea
+          }
+        }
+      }
+    }
+  `;
+
+  return graphqlRequest<DailyPlanDetail>(query, { getDailyPlanByIdId: id }, token);
 }

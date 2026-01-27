@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,8 @@ import {
   Eye,
   Edit,
   Trash2,
-  Loader2
+  Loader2,
+  RotateCcw
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -34,11 +35,13 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { getDoctors, DoctorListItem, Doctor } from "@/services/graphql";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDebounce } from "@/hooks/useDebounce";
 
 export default function Doctors() {
   useScrollToTop();
   const { token, workingAreas, fetchWorkingAreas } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const [workingAreaFilter, setWorkingAreaFilter] = useState<string>("all");
   const [doctors, setDoctors] = useState<DoctorListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,25 +53,15 @@ export default function Doctors() {
   const [limit, setLimit] = useState(10);
   const [lastPage, setLastPage] = useState(1);
 
-  useEffect(() => {
-    if (token) {
-      fetchDoctors();
-    }
-  }, [token, currentPage, limit]);
-
-  // Check and fetch working areas if not present
-  useEffect(() => {
-    if (token && !workingAreas) {
-      fetchWorkingAreas();
-    }
-  }, [token, workingAreas, fetchWorkingAreas]);
-
-  const fetchDoctors = async () => {
+  const fetchDoctors = useCallback(async () => {
     if (!token) return;
 
     setIsLoading(true);
     try {
-      const response = await getDoctors(token, currentPage, limit);
+      const search = debouncedSearchTerm.trim() || undefined;
+      const workingAreaId = workingAreaFilter !== "all" ? Number(workingAreaFilter) : undefined;
+      
+      const response = await getDoctors(token, currentPage, limit, search, workingAreaId);
       
       if (response.success && response.data) {
         setDoctors(response.data);
@@ -89,15 +82,30 @@ export default function Doctors() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [token, currentPage, limit, debouncedSearchTerm, workingAreaFilter]);
 
-  const filteredDoctors = doctors.filter(doctorItem =>
-    doctorItem.doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctorItem.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [debouncedSearchTerm, workingAreaFilter]);
+
+  useEffect(() => {
+    fetchDoctors();
+  }, [fetchDoctors]);
+
+  // Check and fetch working areas if not present
+  useEffect(() => {
+    if (token && !workingAreas) {
+      fetchWorkingAreas();
+    }
+  }, [token, workingAreas, fetchWorkingAreas]);
 
   const handleAddDoctor = () => {
     setIsAddDialogOpen(true);
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setWorkingAreaFilter("all");
   };
 
   const handleDoctorAdded = (doctor: Doctor) => {
@@ -242,6 +250,14 @@ export default function Doctors() {
                 ))}
               </SelectContent>
             </Select>
+            <Button 
+              variant="outline" 
+              onClick={handleResetFilters}
+              className="flex items-center gap-2"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset
+            </Button>
           </div>
 
           {isLoading ? (
@@ -266,8 +282,8 @@ export default function Doctors() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                  {filteredDoctors.length > 0 ? (
-                      filteredDoctors.map((doctorItem) => (
+                  {doctors.length > 0 ? (
+                      doctors.map((doctorItem) => (
                         <TableRow key={doctorItem.id}>
                           <TableCell>
                             <div>
